@@ -1,0 +1,35 @@
+name: Gerar APK
+on: workflow_dispatch
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Encontrar o projeto
+        run: |
+          mkdir -p /tmp/w && cp -r . /tmp/w/repo
+          for volta in 1 2; do
+            find /tmp/w -type f -iname '*.zip' | while read -r z; do
+              [ -d "$z.dir" ] || unzip -oq "$z" -d "$z.dir"
+            done
+          done
+          achado=$(grep -rl --include=settings.gradle "'SomCam'" /tmp/w | head -n 1)
+          if [ -z "$achado" ]; then
+            echo "::error::Projeto SomCam nao encontrado. Envie o SomCam-projeto.zip."
+            ls -la
+            exit 1
+          fi
+          cp -r "$(dirname "$achado")" "$RUNNER_TEMP/projeto"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Compilar
+        run: gradle -p "$RUNNER_TEMP/projeto" assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SomCam-APK
+          path: ${{ runner.temp }}/projeto/app/build/outputs/apk/debug/app-debug.apk
